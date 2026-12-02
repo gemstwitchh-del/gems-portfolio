@@ -1,14 +1,15 @@
 // Private moderation API. Every request needs the ADMIN_KEY secret in the x-admin-key header.
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 function authed(request, env) {
-  const k = request.headers.get("x-admin-key") || "";
-  const real = env.ADMIN_KEY || "";
+  const k = (request.headers.get("x-admin-key") || "").trim();
+  const real = String(env.ADMIN_KEY || "").trim();
   if (!real || k.length !== real.length) return false;
   let d = 0; for (let i = 0; i < k.length; i++) d |= k.charCodeAt(i) ^ real.charCodeAt(i);
   return d === 0;
 }
 
 export async function onRequestGet({ request, env }) {
+  if (!String(env.ADMIN_KEY || "").trim()) return json({ error: "key_not_set" }, 503);
   if (!authed(request, env)) return json({ error: "unauthorized" }, 401);
   const { results } = await env.DB.prepare(
     "SELECT id, name, handle, text, avatar, approved, created_at AS createdAt FROM vouches ORDER BY approved ASC, created_at DESC LIMIT 500"
